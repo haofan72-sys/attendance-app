@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1426">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="출퇴근">
+  <meta name="description" content="출퇴근과 잔업 시간을 기록하고, 사장님께 요약을 보냅니다. 기록은 이 휴대폰에만 저장됩니다.">
+  <title>출퇴근 기록</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <button type="button" class="send-btn" id="sendBtn">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 12 3.6 3.4c-.5-.24-1.04.3-.85.84L6 12l-3.25 7.76c-.2.54.35 1.08.85.84L21.5 12Z"/>
+        <path d="M6 12h8"/>
+      </svg>
+      사장님께 보내기
+    </button>
+
+    <header class="month-header">
+      <button type="button" class="nav-btn" id="prevMonth" aria-label="이전 달">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 4.7 8.1 12l7.3 7.3-1.4 1.4L5.3 12l8.7-8.7 1.4 1.4Z"/></svg>
+      </button>
+      <div class="month-center">
+        <h1 id="monthTitle">2026년 12월</h1>
+        <button type="button" class="today-pill" id="todayPill">오늘 · 12월 1일(화)</button>
+      </div>
+      <button type="button" class="nav-btn" id="nextMonth" aria-label="다음 달">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.6 4.7 16 12l-7.4 7.3 1.4 1.4 8.8-8.7-8.8-8.7-1.4 1.4Z"/></svg>
+      </button>
+    </header>
+
+    <section class="summary" aria-label="이번 달 합계">
+      <article class="card card-dark">
+        <p class="card-label">출근일수</p>
+        <p class="card-value yellow" id="statAttend"><span>0</span>일</p>
+      </article>
+      <article class="card card-yellow">
+        <p class="card-label">평일 잔업시간</p>
+        <p class="card-value dark" id="statOvertime"><span>0</span>시간</p>
+      </article>
+      <article class="card card-blue">
+        <p class="card-label">주말 잔업일수</p>
+        <p class="card-value light" id="statWeekend"><span>0</span>일</p>
+      </article>
+    </section>
+
+    <button type="button" class="reset-btn" id="resetBtn">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6H4c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-8-8-8Z"/>
+      </svg>
+      이달 초기화
+    </button>
+
+    <div class="status-strip" id="statusStrip">12월 1일 미출근</div>
+
+    <div class="weekday-row" aria-hidden="true">
+      <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+    </div>
+    <div class="calendar" id="calendar" role="grid" aria-label="달력"></div>
+
+    <p class="hint" id="installHint">
+      아이폰에서 쓰려면 Safari로 연 뒤, 하단 공유 버튼에서 <strong>홈 화면에 추가</strong>를 눌러 주세요. 기록은 이 휴대폰에만 저장됩니다.
+      <button type="button" class="hint-close" id="hintClose" aria-label="안내 닫기">확인</button>
+    </p>
+    <p class="footer-note">기록은 이 휴대폰에만 저장되며, 서버로 전송되지 않습니다.</p>
+  </div>
+
+  <div class="sheet-overlay" id="sheetOverlay" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-handle"></div>
+      <button type="button" class="sheet-close" id="sheetClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3 1.4 1.4Z"/></svg>
+      </button>
+      <h2 id="sheetTitle">12월 1일 (화) · 출근</h2>
+      <div class="toggle-row" role="group" aria-label="출근 여부">
+        <button type="button" class="toggle-chip" id="toggleOff">미출근</button>
+        <button type="button" class="toggle-chip" id="toggleOn">출근</button>
+      </div>
+      <p class="ot-label">잔업시간</p>
+      <div class="ot-row" id="otRow" role="group" aria-label="잔업시간">
+        <button type="button" class="ot-chip" data-hours="0">0시간</button>
+        <button type="button" class="ot-chip" data-hours="1">1시간</button>
+        <button type="button" class="ot-chip" data-hours="2">2시간</button>
+        <button type="button" class="ot-chip" data-hours="3">3시간</button>
+        <button type="button" class="ot-chip" data-hours="4">4시간</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="confirmOverlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h3 id="confirmTitle">이달 기록을 초기화할까요?</h3>
+      <p>이달의 출퇴근·잔업 기록이 모두 지워집니다. 이 작업은 되돌릴 수 없습니다.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="confirmCancel">취소</button>
+        <button type="button" class="btn-danger" id="confirmOk">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
