@@ -4,6 +4,9 @@
   const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
   const STORE_PREFIX = "attendance-app:";
   const HINT_KEY = "attendance-app:hint-dismissed";
+  const SETTINGS_KEY = "attendance-app:settings";
+  const WEEKEND_OT_HOURS = 8;
+  const DEFAULT_SETTINGS = { basePay: 3000000, overtimeRate: 15000 };
 
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
@@ -16,6 +19,12 @@
   const todayParts = () => {
     const n = new Date();
     return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() };
+  };
+  const formatWon = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+  const formatDigits = (n) => Math.round(n).toLocaleString("ko-KR");
+  const parseMoney = (raw) => {
+    const n = Number(String(raw).replace(/[^\d]/g, ""));
+    return Number.isFinite(n) ? n : NaN;
   };
 
   const loadMonth = (y, m) => {
@@ -30,9 +39,29 @@
     localStorage.setItem(STORE_PREFIX + monthKey(y, m), JSON.stringify(data));
   };
 
+  const loadSettings = () => {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      const o = JSON.parse(raw);
+      const basePay = Number(o.basePay);
+      const overtimeRate = Number(o.overtimeRate);
+      return {
+        basePay: Number.isFinite(basePay) && basePay >= 0 ? Math.round(basePay) : DEFAULT_SETTINGS.basePay,
+        overtimeRate: Number.isFinite(overtimeRate) && overtimeRate >= 0 ? Math.round(overtimeRate) : DEFAULT_SETTINGS.overtimeRate,
+      };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  };
+  const saveSettings = (settings) => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  };
+
   let viewY, viewM;
   let selectedKey = null;
   let toastTimer = null;
+  let salaryOpen = false;
 
   const setViewToToday = () => {
     const t = todayParts();
@@ -59,16 +88,33 @@
       const rec = recordOf(data, y, m, d);
       if (!rec || !rec.attended) continue;
       attend += 1;
-      const ot = Number(rec.overtime) || 0;
+      const recordedOt = Number(rec.overtime) || 0;
       const weekend = isWeekend(y, m, d);
-      if (weekend) weekendDays += 1;
-      else weekdayOt += ot;
+      let payOt;
+      if (weekend) {
+        weekendDays += 1;
+        payOt = WEEKEND_OT_HOURS;
+      } else {
+        weekdayOt += recordedOt;
+        payOt = recordedOt;
+      }
       const dow = WEEKDAYS[new Date(y, m, d).getDay()];
-      days.push(`${m + 1}/${d}(${dow}) 출근, 잔업 ${ot}시간`);
+      days.push(`${m + 1}/${d}(${dow}) 출근, 잔업 ${payOt}시간`);
     }
-    return { attend, weekdayOt, weekendDays, days };
+    const weekendOt = weekendDays * WEEKEND_OT_HOURS;
+    const totalOt = weekdayOt + weekendOt;
+    return { attend, weekdayOt, weekendDays, weekendOt, totalOt, days };
   };
 
+  const computeSalary = (y, m, data, settings) => {
+    const s = summarize(y, m, data);
+    const cfg = settings || loadSettings();
+    const otPay = s.totalOt * cfg.overtimeRate;
+    const totalPay = cfg.basePay + otPay;
+    return { ...s, basePay: cfg.basePay, overtimeRate: cfg.overtimeRate, otPay, totalPay };
+  };
+
+  // Share/export for the boss: attendance and overtime hours only. No pay, rates, or 원 amounts.
   const buildShareText = (y, m, data) => {
     const s = summarize(y, m, data);
     const lines = [
@@ -76,7 +122,8 @@
       "",
       `출근일수: ${s.attend}일`,
       `평일 잔업시간: ${s.weekdayOt}시간`,
-      `주말 출근일수: ${s.weekendDays}일`,
+      `주말 출근일수: ${s.weekendDays}일 (잔업 ${s.weekendOt}시간)`,
+      `총 잔업시간: ${s.totalOt}시간`,
       "",
     ];
     if (s.days.length) {
@@ -106,6 +153,49 @@
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
     return ok;
+  };
+
+  const fillSalaryInputs = () => {
+    const settings = loadSettings();
+    const base = $("basePayInput");
+    const rate = $("rateInput");
+    if (document.activeElement !== base) base.value = formatDigits(settings.basePay);
+    if (document.activeElement !== rate) rate.value = formatDigits(settings.overtimeRate);
+  };
+
+  const renderSalary = () => {
+    const data = loadMonth(viewY, viewM);
+    const pay = computeSalary(viewY, viewM, data);
+    $("salBase").textContent = formatWon(pay.basePay);
+    $("salWeekdayOt").textContent = `${pay.weekdayOt}시간`;
+    $("salWeekend").textContent = `${pay.weekendDays}일 × 8시간 = ${pay.weekendOt}시간`;
+    $("salTotalOt").textContent = `${pay.totalOt}시간`;
+    $("salOtPay").textContent = formatWon(pay.otPay);
+    $("salTotal").textContent = formatWon(pay.totalPay);
+  };
+
+  const setSalaryOpen = (open) => {
+    salaryOpen = !!open;
+    $("salaryPanel").hidden = !salaryOpen;
+    $("salaryToggle").classList.toggle("open", salaryOpen);
+    $("salaryToggle").setAttribute("aria-expanded", salaryOpen ? "true" : "false");
+    $("salaryToggleLabel").textContent = salaryOpen ? "월급 숨기기" : "월급 보기";
+    if (salaryOpen) {
+      fillSalaryInputs();
+      renderSalary();
+    }
+  };
+
+  const commitSettingInput = (which) => {
+    const settings = loadSettings();
+    const el = which === "basePay" ? $("basePayInput") : $("rateInput");
+    const n = parseMoney(el.value);
+    if (Number.isFinite(n)) {
+      settings[which] = n;
+      saveSettings(settings);
+    }
+    fillSalaryInputs();
+    renderSalary();
   };
 
   const render = () => {
@@ -168,6 +258,8 @@
       btn.addEventListener("click", () => onDayTap(d));
       cal.appendChild(btn);
     }
+
+    if (salaryOpen) renderSalary();
   };
 
   const onDayTap = (d) => {
@@ -200,15 +292,21 @@
     const data = loadMonth(y, m);
     const rec = data[selectedKey] || { attended: false, overtime: 0 };
     const dow = WEEKDAYS[new Date(y, m, d).getDay()];
+    const weekend = isWeekend(y, m, d);
     const status = rec.attended ? "출근" : "미출근";
     $("sheetTitle").textContent = `${m + 1}월 ${d}일 (${dow}) · ${status}`;
     $("toggleOn").classList.toggle("on", !!rec.attended);
     $("toggleOff").classList.toggle("on", !rec.attended);
-    $("otRow").classList.toggle("disabled", !rec.attended);
-    $("otRow").querySelectorAll(".ot-chip").forEach((chip) => {
-      const h = Number(chip.dataset.hours);
-      chip.classList.toggle("on", !!rec.attended && (Number(rec.overtime) || 0) === h);
-    });
+    $("otRow").hidden = weekend;
+    $("otLabel").hidden = weekend;
+    $("otWeekendNote").hidden = !weekend;
+    if (!weekend) {
+      $("otRow").classList.toggle("disabled", !rec.attended);
+      $("otRow").querySelectorAll(".ot-chip").forEach((chip) => {
+        const h = Number(chip.dataset.hours);
+        chip.classList.toggle("on", !!rec.attended && (Number(rec.overtime) || 0) === h);
+      });
+    }
   };
 
   const updateSelected = (patch) => {
@@ -268,6 +366,18 @@
     closeSheet();
     render();
     showToast("이달 기록을 초기화했습니다.");
+  });
+
+  $("salaryToggle").addEventListener("click", () => setSalaryOpen(!salaryOpen));
+  $("basePayInput").addEventListener("blur", () => commitSettingInput("basePay"));
+  $("rateInput").addEventListener("blur", () => commitSettingInput("overtimeRate"));
+  ["basePayInput", "rateInput"].forEach((id) => {
+    $(id).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.target.blur();
+      }
+    });
   });
 
   $("sendBtn").addEventListener("click", async () => {

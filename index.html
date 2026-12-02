@@ -53,6 +53,44 @@
       </article>
     </section>
 
+    <button type="button" class="salary-toggle" id="salaryToggle" aria-expanded="false">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9h-2Zm-8-2a3 3 0 0 1 6 0v2H9V7Zm8 12H7v-8h10v8Z"/>
+      </svg>
+      <span id="salaryToggleLabel">월급 보기</span>
+    </button>
+    <section class="salary-panel" id="salaryPanel" hidden aria-label="월급 계산">
+      <p class="salary-privacy">월급은 이 휴대폰에서만 보이며, 사장님께 보내기에는 들어가지 않습니다.</p>
+      <div class="salary-settings">
+        <label class="salary-field">
+          <span>기본급</span>
+          <span class="salary-input-wrap">
+            <input id="basePayInput" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="기본급">
+            <span class="unit">원</span>
+          </span>
+        </label>
+        <label class="salary-field">
+          <span>잔업 1시간</span>
+          <span class="salary-input-wrap">
+            <input id="rateInput" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="잔업 시급">
+            <span class="unit">원</span>
+          </span>
+        </label>
+      </div>
+      <ul class="salary-rows">
+        <li><span>기본급</span><span id="salBase">0원</span></li>
+        <li><span>평일 잔업시간</span><span id="salWeekdayOt">0시간</span></li>
+        <li><span>주말출근</span><span id="salWeekend">0일 × 8시간 = 0시간</span></li>
+        <li><span>총 잔업시간</span><span id="salTotalOt">0시간</span></li>
+        <li><span>잔업수당</span><span id="salOtPay">0원</span></li>
+      </ul>
+      <div class="salary-total">
+        <span>예상 월급 합계</span>
+        <strong id="salTotal">0원</strong>
+      </div>
+      <p class="salary-note">세전 예상. 세금·공제 전 금액입니다.</p>
+    </section>
+
     <button type="button" class="reset-btn" id="resetBtn">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6H4c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-8-8-8Z"/>
@@ -85,7 +123,7 @@
         <button type="button" class="toggle-chip" id="toggleOff">미출근</button>
         <button type="button" class="toggle-chip" id="toggleOn">출근</button>
       </div>
-      <p class="ot-label">잔업시간</p>
+      <p class="ot-label" id="otLabel">잔업시간</p>
       <div class="ot-row" id="otRow" role="group" aria-label="잔업시간">
         <button type="button" class="ot-chip" data-hours="0">0시간</button>
         <button type="button" class="ot-chip" data-hours="1">1시간</button>
@@ -93,6 +131,7 @@
         <button type="button" class="ot-chip" data-hours="3">3시간</button>
         <button type="button" class="ot-chip" data-hours="4">4시간</button>
       </div>
+      <p class="ot-weekend-note" id="otWeekendNote" hidden>주말 출근은 잔업 8시간으로 계산됩니다.</p>
     </div>
   </div>
 
